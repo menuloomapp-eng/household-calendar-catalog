@@ -38,5 +38,5 @@ jobs:
             echo "Nothing changed."
           else
             git commit -m "Refresh catalog calendars"
-            git push
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push
           fi
