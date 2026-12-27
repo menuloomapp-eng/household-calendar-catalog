@@ -1,0 +1,110 @@
+{
+  "rule": "plan appendix C",
+  "vectors": [
+    {
+      "input": "https://example.org/calendar.ics",
+      "normalized": "https://example.org/calendar.ics",
+      "id": "d668996806d6"
+    },
+    {
+      "input": "  HTTPS://Example.ORG/calendar.ics  ",
+      "normalized": "https://example.org/calendar.ics",
+      "id": "d668996806d6"
+    },
+    {
+      "input": "webcal://example.org/calendar.ics",
+      "normalized": "https://example.org/calendar.ics",
+      "id": "d668996806d6"
+    },
+    {
+      "input": "http://www.example.org/calendar.ics",
+      "normalized": "https://example.org/calendar.ics",
+      "id": "d668996806d6"
+    },
+    {
+      "input": "https://example.org/calendar.ics/",
+      "normalized": "https://example.org/calendar.ics",
+      "id": "d668996806d6"
+    },
+    {
+      "input": "https://example.org/calendar.ics#top",
+      "normalized": "https://example.org/calendar.ics",
+      "id": "d668996806d6"
+    },
+    {
+      "input": "https://example.org/calendar.ics?utm_source=x&utm_medium=y",
+      "normalized": "https://example.org/calendar.ics",
+      "id": "d668996806d6"
+    },
+    {
+      "input": "https://example.org/cal?b=2&a=1",
+      "normalized": "https://example.org/cal?a=1&b=2",
+      "id": "708c0262575f"
+    },
+    {
+      "input": "https://example.org/cal?a=1&b=2&fbclid=abc",
+      "normalized": "https://example.org/cal?a=1&b=2",
+      "id": "708c0262575f"
+    },
+    {
+      "input": "https://example.org/cal?a=1&gclid=zzz&b=2",
+      "normalized": "https://example.org/cal?a=1&b=2",
+      "id": "708c0262575f"
+    },
+    {
+      "input": "https://example.org:443/School/Calendar.ics",
+      "normalized": "https://example.org/School/Calendar.ics",
+      "id": "6af14ac83acf"
+    },
+    {
+      "input": "https://example.org/School/Calendar.ics",
+      "normalized": "https://example.org/School/Calendar.ics",
+      "id": "6af14ac83acf"
+    },
+    {
+      "input": "https://calendar.google.com/calendar/ical/abc%40group.calendar.google.com/public/basic.ics",
+      "normalized": "https://calendar.google.com/calendar/ical/abc%40group.calendar.google.com/public/basic.ics",
+      "id": "eb4aa712a486"
+    },
+    {
+      "input": "https://example.org/cal?q=hello%20world&x=",
+      "normalized": "https://example.org/cal?q=hello%20world&x=",
+      "id": "29ea0ca357a8"
+    },
+    {
+      "input": "https://example.org",
+      "normalized": "https://example.org",
+      "id": "50d7a905e304"
+    },
+    {
+      "input": "https://example.org/",
+      "normalized": "https://example.org",
+      "id": "50d7a905e304"
+    },
+    {
+      "input": "https://sub.example.org:8443/a/b/",
+      "normalized": "https://sub.example.org:8443/a/b",
+      "id": "1fdf52ef83ca"
+    },
+    {
+      "input": "https://example.org/cal?q=a+b&z=%2Fx",
+      "normalized": "https://example.org/cal?q=a%20b&z=%2Fx",
+      "id": "12c68228ea20"
+    },
+    {
+      "input": "https://example.org/cal?UTM_Source=x&k=v",
+      "normalized": "https://example.org/cal?k=v",
+      "id": "367406f642f1"
+    }
+  ],
+  "spec": [
+    "Trim. Scheme compared case-insensitively: webcal:// and http:// become https://.",
+    "Host lowercased; a leading 'www.' is dropped; port kept only if not 443.",
+    "Fragment removed. All trailing '/' removed from the path. Path otherwise kept byte for byte (no percent decoding).",
+    "Query parsed like Python urllib.parse.parse_qsl(keep_blank_values=True): split on '&', then '=', '+' means space, percent-decoded.",
+    "Drop parameters whose key (lowercased) starts with 'utm_' or equals 'fbclid' or 'gclid'.",
+    "Sort remaining (key, value) pairs by key then value (code-point order), re-encode each with Python urllib.parse.quote(s, safe='') semantics: keep A-Z a-z 0-9 '_' '.' '-' '~', percent-encode every other UTF-8 byte in uppercase hex, join as k=v with '&'.",
+    "Normalized = 'https://' + host[:port] + path + ('?' + query if any).",
+    "Source ID = first 12 lowercase hex characters of SHA-256 of the UTF-8 normalized string."
+  ]
+}

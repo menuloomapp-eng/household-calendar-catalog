@@ -1,0 +1,7 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Hearth Test//Fixtures//EN
+BEGIN:VEVENT
+UID:broken@test.hearth
+DTSTART;VALUE=DATE:2027XX01
+SUMMARY:This file is cut off

@@ -1,0 +1,17 @@
+name: Calendar request
+description: Ask for a calendar to be added to the Hearth catalog.
+title: "Calendar request: "
+labels: ["calendar-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Only the calendar link is needed. Please do not add names, addresses or other personal details.
+  - type: input
+    id: source
+    attributes:
+      label: Calendar link
+      description: A link to an .ics file, a public Google Calendar, or a web page that lists dates.
+      placeholder: https://example.org/calendar.ics
+    validations:
+      required: true
