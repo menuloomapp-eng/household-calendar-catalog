@@ -55,16 +55,31 @@ def default_name(url: str) -> str:
     return (parts.hostname or "") + (parts.path or "")
 
 
+def fetch_link(link: str) -> str:
+    """The address to download: the link as submitted, as https, without a fragment.
+
+    The normalized form is only for telling sources apart (FR-SRC-05 AC2). It drops
+    "www.", trailing slashes and tracking parameters, and some sites only answer
+    on the address exactly as given (a host with no record without "www.").
+    fetch_url falls back to http:// if https cannot connect.
+    """
+    scheme, _, rest = link.strip().partition("://")
+    if scheme.lower() not in ("https", "http", "webcal"):
+        raise ValueError("The link must start with https://, http:// or webcal://.")
+    return "https://" + rest.split("#", 1)[0]
+
+
 def _parse(issue: Issue) -> tuple[str, str] | str:
-    """(normalized url, source id) or a failure reason."""
+    """(address to download, source id) or a failure reason."""
     link = parse_source(issue.body)
     if not link:
         return "No calendar link was found in the request."
     try:
         normalized = normalize_source_url(link)
+        url = fetch_link(link)
     except ValueError as exc:
         return f"The link is not valid: {exc}"
-    return normalized, source_id(normalized)
+    return url, source_id(normalized)
 
 
 def build_parser() -> argparse.ArgumentParser:

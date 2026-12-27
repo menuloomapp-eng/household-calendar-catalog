@@ -28,6 +28,7 @@ REFRESH_TITLE = "Refresh failures"
 MARKER = "<!-- hearth-pipeline -->"
 
 _URL_RE = re.compile(r"(?:https?|webcal)://[^\s<>()\[\]\"'`]+", re.I)
+_WHOLE_URL_RE = re.compile(r"^(?:https?|webcal)://[^\s<>\"`]+$", re.I)
 
 
 class GitHubError(Exception):
@@ -64,6 +65,14 @@ def parse_source(body: str | None) -> str | None:
         return None
     section = re.search(r"^###\s*Calendar link\s*$(.*?)(?=^###\s|\Z)", body, re.M | re.S | re.I)
     text = section.group(1) if section else body
+    if section:
+        # The form field holds exactly what the app sent. Take it whole when
+        # it is one link, so the source id matches the app's even for links
+        # with brackets, quotes or a trailing dot (the app computes its id
+        # from this same text).
+        first = next((ln.strip() for ln in text.splitlines() if ln.strip()), "")
+        if _WHOLE_URL_RE.match(first):
+            return first
     match = _URL_RE.search(text)
     if not match:
         return None

@@ -37,6 +37,31 @@ def test_tc07_import_publishes_and_closes(repo, web):
     assert ["push"] in git.calls and git.commits == 1
 
 
+def test_downloads_the_link_as_submitted_not_the_normalized_form(repo, web):
+    # Some sites answer only on "www." (no record for the bare host). The
+    # normalized form is for duplicate detection only.
+    link = "webcal://www.example.org/School/cal.ics?utm_source=app&id=7#top"
+    served = "https://www.example.org/School/cal.ics?utm_source=app&id=7"
+    gh = FakeGitHub()
+    n = gh.add_request(link)
+    web.serve(served, fixture_bytes("school_test_maple.ics"))
+    assert run(repo, gh, web) == 0
+    assert web.calls == [served]
+    sid = source_id(link)
+    entry = read_json(repo, "index.json")["sources"][0]
+    assert entry["id"] == sid and entry["source_url"] == served
+    assert gh.state(n) == "closed"
+
+
+def test_source_id_matches_the_app_for_a_link_with_brackets(repo, web):
+    link = "https://example.org/cal(1).ics"
+    gh = FakeGitHub()
+    gh.add_request(link)
+    web.serve(link, fixture_bytes("school_test_maple.ics"))
+    run(repo, gh, web)
+    assert read_json(repo, "index.json")["sources"][0]["id"] == source_id(link)
+
+
 def test_tc08_unreadable_source_stays_open(repo, web):
     gh = FakeGitHub()
     n = gh.add_request("https://example.org/broken.ics")

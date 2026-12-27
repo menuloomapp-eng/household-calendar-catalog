@@ -30,6 +30,27 @@ def test_parse_prefers_form_section():
     assert parse_source(body) == "https://example.org/c.ics"
 
 
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://example.org/cal(1).ics",
+        "https://example.org/it's.ics",
+        "https://example.org/cal_",
+        "https://example.org/a.ics.",
+    ],
+)
+def test_form_field_link_is_taken_whole(link):
+    # The app computes its source id from exactly this text (FR-SRC-05), so
+    # brackets, quotes and trailing punctuation must not be cut off.
+    body = f"### Calendar link\n\n{link}\n\n### Anything else?\n\n_No response_\n"
+    assert parse_source(body) == link
+
+
+def test_form_field_with_words_still_finds_the_link():
+    body = "### Calendar link\n\nplease add https://example.org/d.ics.\n"
+    assert parse_source(body) == "https://example.org/d.ics"
+
+
 @pytest.mark.parametrize("body", [None, "", "### Calendar link\n\n_No response_\n", "just words"])
 def test_parse_nothing(body):
     assert parse_source(body) is None
