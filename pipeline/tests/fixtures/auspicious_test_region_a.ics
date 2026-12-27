@@ -1,0 +1,27 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Hearth Test//Fixtures//EN
+X-WR-CALNAME:TEST DATA - Auspicious days - test region A
+X-WR-CALDESC:TEST DATA ONLY. Not real panchang data. Dates are made up for software tests.
+BEGIN:VEVENT
+UID:ausp-a-1@test.hearth
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20270110
+SUMMARY:TEST auspicious day 1 (region a)
+DESCRIPTION:TEST DATA. Not real panchang data.
+END:VEVENT
+BEGIN:VEVENT
+UID:ausp-a-2@test.hearth
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20270124
+SUMMARY:TEST auspicious day 2 (region a)
+DESCRIPTION:TEST DATA. Not real panchang data.
+END:VEVENT
+BEGIN:VEVENT
+UID:ausp-a-3@test.hearth
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20270207
+SUMMARY:TEST festival day (region a)
+DESCRIPTION:TEST DATA. Not real panchang data.
+END:VEVENT
+END:VCALENDAR
