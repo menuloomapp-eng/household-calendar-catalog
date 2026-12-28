@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -11,7 +10,6 @@ from pipeline import fetch as fetch_module
 from pipeline.fetch import FetchError, FetchResult
 
 FIXTURES = Path(__file__).parent / "fixtures"
-REPO_DOCS = Path(__file__).resolve().parents[2] / "docs"
 NOW = datetime(2027, 1, 10, 2, 0, 0, tzinfo=UTC)
 LATER = datetime(2027, 1, 17, 2, 0, 0, tzinfo=UTC)
 
@@ -37,8 +35,11 @@ def repo(tmp_path) -> Path:
     """A fresh catalog repo root with the starting docs/ files."""
     docs = tmp_path / "docs"
     (docs / "calendars").mkdir(parents=True)
-    shutil.copy(REPO_DOCS / "index.json", docs / "index.json")
-    shutil.copy(REPO_DOCS / "requests.json", docs / "requests.json")
+    # Start from empty catalog files, not the live ones: the real docs/index.json
+    # gains entries as calendars are published.
+    empty = {"version": 1, "generated_at": "2026-12-27T00:00:00Z"}
+    (docs / "index.json").write_text(json.dumps({**empty, "sources": []}, indent=2) + "\n", encoding="utf-8")
+    (docs / "requests.json").write_text(json.dumps({**empty, "requests": []}, indent=2) + "\n", encoding="utf-8")
     return tmp_path
 
 
