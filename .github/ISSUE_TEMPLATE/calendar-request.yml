@@ -15,3 +15,10 @@ body:
       placeholder: https://example.org/calendar.ics
     validations:
       required: true
+  - type: textarea
+    id: note
+    attributes:
+      label: Note from the app
+      description: The Hearth app fills this in. Leave it as it is. Do not add names, addresses or other personal details.
+    validations:
+      required: false

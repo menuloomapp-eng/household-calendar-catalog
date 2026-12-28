@@ -2,6 +2,7 @@
 
 Run from the catalog repo root:  python -m pipeline.importer [--dry-run] [--issue N]
 Manual path for a hand-made file: python -m pipeline.importer --add-file PATH --issue N
+Manual path for a spreadsheet:    python -m pipeline.importer --add-csv PATH --issue N
 
 For each open issue labeled calendar-request:
   - already in the catalog: comment with the published link, close as duplicate;
@@ -9,6 +10,8 @@ For each open issue labeled calendar-request:
   - otherwise build the .ics, publish it under docs/, commit and push, then close
     the issue with the link;
   - on failure: comment the reason, add label import-failed, keep the issue open.
+    When the app's note says the user pressed "Submit anyway", also add label
+    submitted-anyway and say how to add the calendar by hand from a spreadsheet.
 Running it again is safe: published requests are closed, nothing is rebuilt twice.
 """
 
@@ -22,6 +25,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from . import csv_import
 from .adapters import AdapterError, Loaded, load_source
 from .adapters import ics as ics_adapter
 from .build import build_calendar
@@ -29,7 +33,18 @@ from .catalog import TYPES, Catalog, utcnow
 from .config import PAGES_BASE_DEFAULT
 from .fetch import FetchError, fetch_url
 from .gitops import GitError, commit_and_push, make_runner
-from .issues import DUPLICATE_LABEL, FAILED_LABEL, MARKER, REQUEST_LABEL, Issue, RestGitHub, parse_source, with_marker
+from .issues import (
+    DUPLICATE_LABEL,
+    FAILED_LABEL,
+    MARKER,
+    REQUEST_LABEL,
+    SUBMITTED_ANYWAY_LABEL,
+    Issue,
+    RestGitHub,
+    is_submitted_anyway,
+    parse_source,
+    with_marker,
+)
 from .normalize import normalize_source_url, source_id
 
 
@@ -86,7 +101,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m pipeline.importer", description="Import Hearth calendar requests.")
     p.add_argument("--dry-run", action="store_true", help="show what would happen; change nothing")
     p.add_argument("--issue", type=int, help="only handle this issue number")
-    p.add_argument("--add-file", type=Path, help="publish this hand-made .ics for --issue")
+    manual = p.add_mutually_exclusive_group()
+    manual.add_argument("--add-file", type=Path, help="publish this hand-made .ics for --issue")
+    manual.add_argument("--add-csv", type=Path, help="publish this spreadsheet (date,end_date,title) for --issue")
     p.add_argument("--name", help="calendar name (with --issue)")
     p.add_argument("--type", choices=TYPES, help="calendar type (with --issue)")
     p.add_argument("--region", help="region code, for auspicious days (with --issue)")
@@ -98,8 +115,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None, *, gh=None, fetch=fetch_url, git=None, now: datetime | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if (args.add_file or args.name or args.type or args.region) and args.issue is None:
-        parser.error("--add-file, --name, --type and --region need --issue N")
+    if (args.add_file or args.add_csv or args.name or args.type or args.region) and args.issue is None:
+        parser.error("--add-file, --add-csv, --name, --type and --region need --issue N")
+    manual_path = args.add_file or args.add_csv
     now = now or utcnow()
     root = args.root.resolve()
     use_git = not (args.dry_run or args.no_git)
@@ -146,15 +164,22 @@ def main(argv=None, *, gh=None, fetch=fetch_url, git=None, now: datetime | None 
         url, sid = info
         entry = catalog.get(sid)
 
-        if args.add_file:
+        if manual_path:
             try:
-                loaded = ics_adapter.from_bytes(args.add_file.read_bytes())
+                if args.add_csv:
+                    loaded = csv_import.load(args.add_csv)
+                else:
+                    loaded = ics_adapter.from_bytes(args.add_file.read_bytes())
             except (OSError, AdapterError) as exc:
-                print(f"#{issue.number}: cannot use {args.add_file}: {exc}", file=sys.stderr)
+                print(f"#{issue.number}: cannot use {manual_path}: {exc}", file=sys.stderr)
                 return 1
             name = args.name or (entry or {}).get("name") or loaded.name or default_name(url)
             if args.dry_run:
-                print(f"#{issue.number}: would publish {args.add_file} as calendars/{sid}.ics named {name!r}")
+                count = sum(1 for _ in loaded.calendar.walk("VEVENT"))
+                print(
+                    f"#{issue.number}: would publish {manual_path} ({count} events)"
+                    f" as calendars/{sid}.ics named {name!r}"
+                )
                 continue
             if not _publish(catalog, issue, url, sid, loaded, name, args, now, actions, published, manual=True):
                 return 1
@@ -265,12 +290,19 @@ def _publish(catalog, issue, url, sid, loaded: Loaded, name, args, now, actions,
 
 def _failure(issue: Issue, reason: str) -> Action:
     print(f"#{issue.number}: failed: {reason}")
-    return Action(
-        issue,
+    body = (
         "Hearth could not import this calendar automatically.\n\n"
-        f"Reason: {reason}\n\nThis request stays open. The owner can add the calendar by hand.",
-        add_labels=[FAILED_LABEL],
+        f"Reason: {reason}\n\nThis request stays open. The owner can add the calendar by hand."
     )
+    labels = [FAILED_LABEL]
+    if is_submitted_anyway(issue.body):
+        labels.append(SUBMITTED_ANYWAY_LABEL)
+        body += (
+            "\n\nThe app user submitted this link anyway. To add it by hand: put the dates in a spreadsheet "
+            "(see pipeline/README.md), then run "
+            f"`py -m pipeline.importer --add-csv C:\\path\\to\\dates.csv --issue {issue.number}`."
+        )
+    return Action(issue, body, add_labels=labels)
 
 
 def _apply(gh, a: Action) -> None:

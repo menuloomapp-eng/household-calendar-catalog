@@ -114,3 +114,44 @@ def test_rest_errors_do_not_include_token(monkeypatch):
         RestGitHub.from_env().get_issue(9)
     assert "t0ken" not in str(info.value)
     assert "401" in str(info.value)
+
+
+NOTE_TEXT = "Submitted anyway: the app could not find a calendar at this link."
+NOTE_BODY = f"""### Calendar link
+
+https://example.org/school
+
+### Note from the app
+
+{NOTE_TEXT}
+"""
+
+
+def test_parse_note_field():
+    from pipeline.issues import is_submitted_anyway, parse_note
+
+    assert parse_note(NOTE_BODY) == NOTE_TEXT
+    assert is_submitted_anyway(NOTE_BODY)
+    assert parse_source(NOTE_BODY) == "https://example.org/school"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [None, "", FORM_BODY, "### Calendar link\n\nhttps://example.org/a\n\n### Note from the app\n\n_No response_\n"],
+)
+def test_no_note(body):
+    from pipeline.issues import is_submitted_anyway, parse_note
+
+    assert parse_note(body) is None
+    assert not is_submitted_anyway(body)
+
+
+def test_note_link_is_never_taken_as_the_source():
+    body = "### Calendar link\n\n_No response_\n\n### Note from the app\n\nSubmitted anyway https://evil.example/x\n"
+    assert parse_source(body) is None
+
+
+def test_other_note_text_is_not_submitted_anyway():
+    from pipeline.issues import is_submitted_anyway
+
+    assert not is_submitted_anyway("### Calendar link\n\nhttps://e.org/a\n\n### Note from the app\n\nHello\n")

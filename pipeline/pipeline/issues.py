@@ -22,6 +22,7 @@ from .config import REPO_DEFAULT
 API = "https://api.github.com"
 REQUEST_LABEL = "calendar-request"
 FAILED_LABEL = "import-failed"
+SUBMITTED_ANYWAY_LABEL = "submitted-anyway"
 DUPLICATE_LABEL = "duplicate"
 REFRESH_LABEL = "refresh-failure"
 REFRESH_TITLE = "Refresh failures"
@@ -77,6 +78,29 @@ def parse_source(body: str | None) -> str | None:
     if not match:
         return None
     return match.group(0).rstrip(".,;:!?*_")
+
+
+def parse_note(body: str | None) -> str | None:
+    """Return the optional "### Note from the app" field, or None when it is empty.
+
+    The app fills this in (for example after the user pressed "Submit anyway").
+    It is public text: only ever compared, never followed.
+    """
+    if not body:
+        return None
+    section = re.search(r"^###\s*Note from the app\s*$(.*?)(?=^###\s|\Z)", body, re.M | re.S | re.I)
+    if not section:
+        return None
+    text = section.group(1).strip()
+    if not text or text == "_No response_":
+        return None
+    return text
+
+
+def is_submitted_anyway(body: str | None) -> bool:
+    """True when the app's note says the user submitted a link the app found no calendar at."""
+    note = parse_note(body)
+    return bool(note) and "submitted anyway" in note.lower()
 
 
 def with_marker(text: str) -> str:

@@ -16,7 +16,7 @@ The app code lives in the private repo `household-calendar`. See ADR 0002 there.
 - `docs/index.json`, `docs/requests.json`, `docs/calendars/<id>.ics`, `docs/app/index.html`, `docs/.nojekyll`
 - `.github/ISSUE_TEMPLATE/calendar-request.yml` (field id `source`, label `calendar-request`)
 - `.github/workflows/pipeline-ci.yml` (ruff + pytest), `refresh.yml` (weekly refresh, commits `docs/`)
-- `pipeline/pipeline/`: `normalize`, `fetch`, `adapters/` (`ics`, `google`, `html_table`), `build`, `catalog`, `issues`, `importer`, `refresh`, `config`
+- `pipeline/pipeline/`: `normalize`, `fetch`, `adapters/` (`ics`, `google`, `html_table`), `build`, `catalog`, `issues`, `importer`, `refresh`, `config`, `csv_import` (`--add-csv`), `pdf_to_csv` (draft CSV from a PDF, never published directly)
 - `pipeline/__init__.py` is a shim so `python -m pipeline.<module>` works from the repo root. Put no code in `pipeline/pipeline/__init__.py`.
 - `pipeline/tests/`: pytest, no network (FakeGitHub, FakeGit, FakeWeb, `responses`).
 
