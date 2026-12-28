@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-12-28T00:34:45Z",
+  "generated_at": "2026-12-28T00:57:47Z",
   "sources": [
     {
       "id": "8f078d84c616",
@@ -12,6 +12,19 @@
       "content_hash": "sha256:467aae56fa6d3e7d4015b6e6967aeb346b01fd3e99ecfc83fd4d7360bec41dce",
       "last_checked": "2026-12-28T00:34:45Z",
       "last_changed": "2026-12-28T00:34:45Z",
+      "status": "ok",
+      "manual": true
+    },
+    {
+      "id": "97cdad405772",
+      "name": "South Plainfield Public Schools 2026-27",
+      "type": "school",
+      "region": null,
+      "source_url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3007/Spsd/b0bcee1c-38d0-4041-9cdd-645761be0375/2026-2027-Student-Calendar.pdf?disposition=inline",
+      "ics_path": "calendars/97cdad405772.ics",
+      "content_hash": "sha256:dbd478d297f5fa02c45f2a0b90bdee0f12ff99227cb3efdc09a313604977f26e",
+      "last_checked": "2026-12-28T00:57:47Z",
+      "last_changed": "2026-12-28T00:57:47Z",
       "status": "ok",
       "manual": true
     }
