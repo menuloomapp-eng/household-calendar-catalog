@@ -1,5 +1,19 @@
 {
   "version": 1,
-  "generated_at": "2026-12-27T00:00:00Z",
-  "sources": []
+  "generated_at": "2026-12-28T00:34:45Z",
+  "sources": [
+    {
+      "id": "8f078d84c616",
+      "name": "Woodbridge Township Schools 2026-27",
+      "type": "school",
+      "region": null,
+      "source_url": "https://aptg.co/3R7YxY",
+      "ics_path": "calendars/8f078d84c616.ics",
+      "content_hash": "sha256:467aae56fa6d3e7d4015b6e6967aeb346b01fd3e99ecfc83fd4d7360bec41dce",
+      "last_checked": "2026-12-28T00:34:45Z",
+      "last_changed": "2026-12-28T00:34:45Z",
+      "status": "ok",
+      "manual": true
+    }
+  ]
 }
