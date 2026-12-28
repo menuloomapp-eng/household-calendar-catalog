@@ -1,3 +1,4 @@
+import pytest
 from icalendar import Calendar
 
 from pipeline import importer
@@ -243,3 +244,139 @@ def test_pages_base_from_env(repo, web, monkeypatch):
 def test_missing_token_stops_before_anything(repo, web, capsys):
     assert importer.main(["--root", str(repo)], fetch=web, git=FakeGit(), now=NOW) == 1
     assert "GITHUB_TOKEN" in capsys.readouterr().err
+
+
+ANYWAY_NOTE = "Submitted anyway: the app could not find a calendar at this link."
+
+
+def anyway_body(link: str) -> str:
+    return f"### Calendar link\n\n{link}\n\n### Note from the app\n\n{ANYWAY_NOTE}\n"
+
+
+def test_submitted_anyway_failure_gets_label_and_csv_hint(repo, web):
+    gh = FakeGitHub()
+    link = "https://example.org/calendar.pdf"
+    n = gh.add_request(link, body=anyway_body(link))
+    assert run(repo, gh, web) == 0
+    assert gh.state(n) == "open"
+    assert "import-failed" in gh.labels(n) and "submitted-anyway" in gh.labels(n)
+    assert f"--add-csv C:\\path\\to\\dates.csv --issue {n}" in gh.comments[n][-1]
+    assert "pipeline/README.md" in gh.comments[n][-1]
+
+    # Idempotent: no second comment, no duplicate labels.
+    comments = list(gh.comments[n])
+    run(repo, gh, web)
+    assert gh.comments[n] == comments
+    assert gh.labels(n).count("submitted-anyway") == 1
+
+
+def test_plain_failure_has_no_submitted_anyway_label(repo, web):
+    gh = FakeGitHub()
+    n = gh.add_request("https://example.org/calendar.pdf")
+    run(repo, gh, web)
+    assert "submitted-anyway" not in gh.labels(n)
+    assert "--add-csv" not in gh.comments[n][-1]
+
+
+def test_submitted_anyway_success_behaves_as_usual(repo, web):
+    gh = FakeGitHub()
+    n = gh.add_request(LINK, body=anyway_body(LINK))
+    web.serve(LINK, fixture_bytes("school_test_maple.ics"))
+    assert run(repo, gh, web) == 0
+    assert gh.state(n) == "closed"
+    assert "submitted-anyway" not in gh.labels(n)
+
+
+def test_add_csv_publishes_and_closes(repo, web, tmp_path):
+    gh = FakeGitHub()
+    link = "https://example.org/calendar.pdf"
+    n = gh.add_request(link, body=anyway_body(link))
+    run(repo, gh, web)
+    assert "submitted-anyway" in gh.labels(n)
+
+    path = tmp_path / "dates.csv"
+    path.write_text(
+        "date,end_date,title\n2026-09-03,,First Day of School\n9/7/2026,,Labor Day\n"
+        '"Dec 24, 2026",1/1/2027,Winter Break\n',
+        encoding="utf-8",
+    )
+    git = FakeGit()
+    args = ["--add-csv", str(path), "--issue", str(n), "--name", "Oak Middle 2026-27", "--type", "school"]
+    assert run(repo, gh, web, *args, git=git) == 0
+    sid = source_id(link)
+    assert gh.state(n) == "closed"
+    assert "import-failed" not in gh.labels(n)
+    assert f"{PAGES}calendars/{sid}.ics" in gh.comments[n][-1]
+    entry = read_json(repo, "index.json")["sources"][0]
+    assert entry["id"] == sid and entry["manual"] is True and entry["type"] == "school"
+    assert entry["name"] == "Oak Middle 2026-27"
+    assert git.commits == 1
+
+    data = (repo / "docs" / "calendars" / f"{sid}.ics").read_bytes()
+    cal = Calendar.from_ical(data)
+    assert str(cal["X-WR-CALNAME"]) == "Oak Middle 2026-27"
+    events = sorted(cal.walk("VEVENT"), key=lambda e: e.decoded("DTSTART"))
+    assert [str(e["SUMMARY"]) for e in events] == ["First Day of School", "Labor Day", "Winter Break"]
+    assert all(str(e["UID"]).startswith(sid) for e in events)
+    winter = events[2]
+    assert winter.decoded("DTSTART").isoformat() == "2026-12-24"
+    assert winter.decoded("DTEND").isoformat() == "2027-01-02"  # end_date is inclusive
+
+    # Running it again republishes the same events with the same (stable) UIDs.
+    gh.issues[n]["state"] = "open"
+    assert run(repo, gh, web, *args) == 0
+    again = Calendar.from_ical((repo / "docs" / "calendars" / f"{sid}.ics").read_bytes())
+    assert sorted(str(e["UID"]) for e in again.walk("VEVENT")) == sorted(str(e["UID"]) for e in events)
+
+
+def test_add_csv_bad_row_publishes_nothing(repo, web, tmp_path, capsys):
+    gh = FakeGitHub()
+    n = gh.add_request("https://example.org/calendar.pdf")
+    path = tmp_path / "dates.csv"
+    path.write_text(
+        "date,end_date,title\n2026-09-03,,First Day\n2026-13-01,,Bad month\n2026-09-07,,\n", encoding="utf-8"
+    )
+    before = {p.name: p.read_bytes() for p in (repo / "docs").rglob("*") if p.is_file()}
+    git = FakeGit()
+    assert run(repo, gh, web, "--add-csv", str(path), "--issue", str(n), git=git) == 1
+    err = capsys.readouterr().err
+    assert "Row 3" in err and "Row 4" in err and "title is empty" in err
+    assert {p.name: p.read_bytes() for p in (repo / "docs").rglob("*") if p.is_file()} == before
+    assert gh.state(n) == "open" and gh.comments[n] == []
+    assert git.commits == 0
+
+
+def test_add_csv_dry_run(repo, web, tmp_path, capsys):
+    gh = FakeGitHub()
+    n = gh.add_request("https://example.org/calendar.pdf")
+    path = tmp_path / "dates.csv"
+    path.write_text("date,title\n2026-09-03,First Day\n", encoding="utf-8")
+    assert run(repo, gh, web, "--dry-run", "--add-csv", str(path), "--issue", str(n)) == 0
+    out = capsys.readouterr().out
+    assert "would publish" in out and "(1 events)" in out
+    assert gh.state(n) == "open" and read_json(repo, "index.json")["sources"] == []
+
+
+def test_add_csv_and_add_file_together_is_an_error(repo, web):
+    with pytest.raises(SystemExit):
+        run(repo, FakeGitHub(), web, "--add-csv", "a.csv", "--add-file", "b.ics", "--issue", "1")
+
+
+def test_add_csv_needs_issue(repo, web):
+    with pytest.raises(SystemExit):
+        run(repo, FakeGitHub(), web, "--add-csv", "a.csv")
+
+
+def test_refresh_skips_csv_calendar(repo, web, tmp_path):
+    from pipeline import refresh
+
+    gh = FakeGitHub()
+    link = "https://example.org/calendar.pdf"
+    n = gh.add_request(link)
+    path = tmp_path / "dates.csv"
+    path.write_text("date,title\n2026-09-03,First Day\n", encoding="utf-8")
+    run(repo, gh, web, "--add-csv", str(path), "--issue", str(n))
+    web.calls.clear()
+    assert refresh.main(["--root", str(repo)], fetch=web, now=NOW) == 0
+    assert web.calls == []
+    assert read_json(repo, "index.json")["sources"][0]["manual"] is True

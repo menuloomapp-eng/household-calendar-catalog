@@ -75,15 +75,50 @@ The issue stays open. It gets the label `import-failed` and a comment with the r
 "PDF calendars cannot be imported automatically" or "The page has no clear list of dates".
 The app keeps showing the request as still being worked on.
 
-To add such a calendar by hand, make an .ics file yourself (for example, by typing the dates into
-your own Google Calendar and exporting it), then run:
+If the issue also has the label `submitted-anyway`, the app user pressed **Submit anyway**: the app
+could not find a calendar at that link either. Look at the link yourself. If it is a PDF or a page with
+dates, follow the next section. If it has no calendar at all, close the issue.
 
-```
-py -m pipeline.importer --add-file C:\path\to\calendar.ics --issue 15 --name "Oak Middle School 2027-28" --type school
-```
+## When the request is a PDF or a page the script can't read
 
-This publishes your file and closes the issue. Calendars added by hand are marked `manual`
-and the weekly refresh leaves them alone. Run the same command again to replace the file.
+You put the dates in a spreadsheet, check them, and the importer publishes them.
+
+1. **Get the dates.** If the link is a PDF, open it in your browser and save it, for example to
+   `%USERPROFILE%\Downloads\school.pdf`. If it is a web page, skip to step 3 and type the dates in.
+2. **Make a draft.** In Command Prompt, in the catalog folder, run (use the school year of the calendar):
+
+   ```
+   py -m pipeline.pdf_to_csv %USERPROFILE%\Downloads\school.pdf %USERPROFILE%\Downloads\school.csv --school-year 2026-2027
+   ```
+
+   It prints how many dates it found and the lines it could not place. It never overwrites a file
+   that already exists (add `--force` if you really want that). If the draft looks poor, try again
+   with `--mode plain` or `--mode layout` and a new file name.
+3. **Fix the draft in Excel.** Open `school.csv` in Excel. Each row is one event:
+   - `date`: the day, like `2026-09-03` or `9/3/2026`.
+   - `end_date`: the last day, only for events longer than one day (Winter Break). Leave empty otherwise.
+   - `title`: the event name.
+   - `source_line`: the text it came from. It is only there to help you check, and is ignored later.
+
+   Check every row against the PDF. The PDF's text often comes out mixed up, so fix wrong dates or
+   titles, delete rows that are not events, and add rows it missed. Keep row 1 (the headings).
+   Save with **File > Save As > CSV UTF-8 (Comma delimited) (*.csv)**. Click **Keep current format** if asked.
+   To start from nothing, make a sheet with the headings `date`, `end_date`, `title` in row 1.
+4. **Publish it.** Use the issue number from GitHub:
+
+   ```
+   py -m pipeline.importer --add-csv %USERPROFILE%\Downloads\school.csv --issue 15 --name "Oak Middle School 2026-27" --type school
+   ```
+
+   Add `--dry-run` first to see the number of events without changing anything.
+   If a row has a problem, nothing is published and it tells you the row number (the same number Excel shows).
+   Fix that row, save, and run the command again.
+
+This publishes the calendar and closes the issue. Calendars added by hand are marked `manual`
+and the weekly refresh leaves them alone. Run the same command again to replace the calendar.
+
+If you already have an .ics file (for example, exported from your own Google Calendar), use
+`--add-file C:\path\to\calendar.ics` instead of `--add-csv`.
 
 ## Weekly refresh
 
@@ -101,5 +136,6 @@ ruff check pipeline
 pytest pipeline
 ```
 
-Code: `pipeline/pipeline/` (normalize, fetch, adapters, build, catalog, issues, importer, refresh).
+Code: `pipeline/pipeline/` (normalize, fetch, adapters, build, catalog, issues, importer, refresh,
+csv_import, pdf_to_csv).
 Tests and fixtures: `pipeline/tests/`. `pipeline/tests/fixtures/normalize_vectors.json` is shared with the app; do not change it here alone.
